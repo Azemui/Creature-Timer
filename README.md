@@ -1,6 +1,7 @@
 # Creature-Timer
 Creature Timer / 小生物計時器/ مؤقّت الكائنات
-倒數時間的時候，有一群小生物陪你。單一 HTML 檔，不需安裝、不需帳號。
+
+倒數計時的時候，有一群小生物陪你。單一 HTML 檔，不需安裝、不需帳號。
 A timer with little creatures. One HTML file, no install, no account.
 
 ## 功能
