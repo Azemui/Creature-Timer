@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Creature Timer</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e8f3f6;--card:#fff;--ink:#17324d;--mute:#55708a;--line:#c5dbe3;--grass:#bfe3a8;--accent:#1f6f8b;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1d2b;--card:#182b3d;--ink:#e6f1f5;--mute:#9bb4c6;--line:#2d465c;--grass:#2f5138;--accent:#6fc3da;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Baloo Bhaijaan 2",system-ui,"Noto Sans TC",sans-serif}
+main{max-width:640px;margin:auto;padding:16px}
+header,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+header{justify-content:space-between}
+h1{font-size:1.4rem;margin:0}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 12px}
+button{cursor:pointer}
+button.main,button.on{background:var(--accent);border-color:var(--accent);color:var(--card)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+section,article{background:var(--card);border-radius:18px;padding:14px;margin-top:14px}
+#title{width:100%;margin-bottom:8px}
+#num{width:90px}
+#preview{color:var(--mute);margin:8px 0}
+h2{font-size:1.15rem;margin:0;overflow-wrap:anywhere}
+.time{display:block;width:100%;border:0;background:none;font-size:2.6rem;font-weight:800;font-variant-numeric:tabular-nums;padding:4px 0;text-align:start}
+.time small{font-size:1.3rem;margin-inline-end:10px}
+.sub{color:var(--mute);font-size:.9rem}
+.meadow{position:relative;height:130px;margin:10px 0;border-radius:14px;background:linear-gradient(transparent 35%,var(--grass) 35%);overflow:hidden}
+.c{position:absolute;width:var(--s);height:var(--s);animation:var(--path) var(--d) ease-in-out var(--dl) infinite alternate}
+.b{width:100%;height:100%;background:hsl(var(--h) 70% 68%);border-radius:var(--r);animation:hop var(--hd) ease-in-out var(--hl) infinite;position:relative;isolation:isolate}
+.b i{position:absolute;top:34%;width:18%;height:22%;background:#17242f;border-radius:50%;left:24%;animation:blink var(--bd) var(--bl) infinite}
+.b i+i{left:58%}
+.b::before,.b::after{content:"";position:absolute;top:-14%;left:14%;width:24%;height:30%;background:inherit;border-radius:50% 50% 20% 20%;z-index:-1}
+.b::after{left:62%}
+.b.ant::before{left:47%;width:6%;top:-28%}
+.b.ant::after{left:42%;top:-40%;width:16%;height:16%;border-radius:50%}
+.b.plain::before,.b.plain::after{display:none}
+@keyframes stroll{to{transform:translateX(var(--x))}}
+@keyframes wander{33%{transform:translate(var(--x),var(--y))}66%{transform:translate(calc(var(--x)*-.6),0)}to{transform:translate(calc(var(--x)*.4),calc(var(--y)*-1))}}
+@keyframes dash{0%,55%{transform:none}70%,to{transform:translateX(calc(var(--x)*2))}}
+@keyframes hop{50%{transform:translateY(-12%)}}
+@keyframes blink{96%{transform:scaleY(.1)}}
+@keyframes flash{50%{background:#ffd54a;color:#17324d}}
+.ring{animation:flash .6s 8}
+@media(prefers-reduced-motion:reduce){.c,.b,.b i{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<header><h1 data-t="app"></h1>
+<div class="row" id="langs"><button data-l="zh">中</button><button data-l="en">EN</button><button data-l="ar">ع</button></div></header>
+
+<section>
+<input id="title" dir="auto" maxlength="80">
+<div class="row">
+<select id="type"><option value="dur" data-t="dur"></option><option value="to" data-t="to"></option></select>
+<span class="row" id="durBox"><input id="num" type="number" min="1" step="1" value="30"><select id="unit"><option value="1000" data-t="sec"></option><option value="60000" data-t="min"></option><option value="3600000" data-t="hr"></option><option value="86400000" data-t="day" selected></option></select></span>
+<input id="date" type="datetime-local" step="1" hidden>
+<select id="kind"><option value="grow" data-t="grow"></option><option value="bye" data-t="bye"></option></select>
+</div>
+<div id="preview"></div>
+<div class="row"><button class="main" id="add"></button><button id="cancel" data-t="cancel" hidden></button></div>
+<div class="row" style="margin-top:10px" id="quick"><button data-m="3"></button><button data-m="5"></button><button data-m="10"></button></div>
+</section>
+
+<div class="row" style="margin-top:14px"><button id="tabLive" data-t="live"></button><button id="tabArch" data-t="arch"></button></div>
+<div id="list"></div>
+
+<div class="row" style="margin-top:20px"><button id="exp" data-t="exp"></button><button id="imp" data-t="imp"></button><input type="file" id="file" accept=".json" hidden></div>
+</main>
+<script>
+const L={
+zh:{app:"小生物計時器",ph:"任務名稱",dur:"倒數多久",to:"倒數到何時",sec:"秒",min:"分鐘",hr:"小時",day:"天",grow:"生物越來越多",bye:"生物越來越少",add:"開始",save:"儲存",cancel:"取消",live:"進行中",arch:"封存",exp:"匯出備份",imp:"匯入備份",ends:"結束於",done:"已結束",paused:"暫停中",up:"已經過",down:"剩餘",pause:"暫停",resume:"繼續",reset:"重設",restart:"重新開始",edit:"編輯",archive:"封存",restore:"還原",del:"刪除",sure:"再按一次刪除",cal:"加到行事曆",empty:"還沒有任務。在上面設定時間，按「開始」。",untitled:"未命名",bad:"請輸入大於 0 的時間，或未來的日期。",badFile:"這不是有效的備份檔。",nosave:"瀏覽器無法儲存，關閉網頁後資料會消失。"},
+en:{app:"Creature Timer",ph:"Task name",dur:"Count down for",to:"Count down to",sec:"seconds",min:"minutes",hr:"hours",day:"days",grow:"More creatures",bye:"Fewer creatures",add:"Start",save:"Save",cancel:"Cancel",live:"Active",arch:"Archive",exp:"Export backup",imp:"Import backup",ends:"Ends",done:"Finished",paused:"Paused",up:"Elapsed",down:"Remaining",pause:"Pause",resume:"Resume",reset:"Reset",restart:"Restart",edit:"Edit",archive:"Archive",restore:"Restore",del:"Delete",sure:"Press again to delete",cal:"Add to calendar",empty:"No tasks yet. Set a time above and press Start.",untitled:"Untitled",bad:"Enter a time above 0, or a future date.",badFile:"This is not a valid backup file.",nosave:"The browser can’t save. Data will be lost when you close the page."},
+ar:{app:"مؤقّت الكائنات",ph:"اسم المهمة",dur:"العدّ التنازلي لمدة",to:"العدّ التنازلي حتى",sec:"ثانية",min:"دقيقة",hr:"ساعة",day:"يوم",grow:"كائنات تتكاثر",bye:"كائنات تتناقص",add:"ابدأ",save:"حفظ",cancel:"إلغاء",live:"الجارية",arch:"الأرشيف",exp:"تصدير نسخة احتياطية",imp:"استيراد نسخة احتياطية",ends:"ينتهي في",done:"انتهى",paused:"متوقف مؤقتًا",up:"المنقضي",down:"المتبقي",pause:"إيقاف مؤقت",resume:"استئناف",reset:"إعادة ضبط",restart:"البدء من جديد",edit:"تعديل",archive:"أرشفة",restore:"استعادة",del:"حذف",sure:"اضغط مرة أخرى للحذف",cal:"إضافة إلى التقويم",empty:"لا توجد مهام بعد. حدّد الوقت أعلاه ثم اضغط «ابدأ».",untitled:"بلا عنوان",bad:"أدخل مدة أكبر من صفر أو تاريخًا في المستقبل.",badFile:"هذا ليس ملف نسخة احتياطية صالحًا.",nosave:"تعذّر الحفظ في المتصفح. ستضيع البيانات عند إغلاق الصفحة."}};
+const DAYS={one:"يوم واحد",two:"يومان",few:"# أيام",many:"# يومًا",other:"# يوم",zero:"# يوم"};
+const KEY="creatureTimer.";
+const $=s=>document.querySelector(s);
+let tasks=[],lang="zh",arch=false,editing=null,audio;
+try{tasks=JSON.parse(localStorage.getItem(KEY+"tasks"))||[];lang=localStorage.getItem(KEY+"lang")||"zh"}catch(e){}
+const t=k=>L[lang][k];
+function save(){try{localStorage.setItem(KEY+"tasks",JSON.stringify(tasks));localStorage.setItem(KEY+"lang",lang)}catch(e){$("#preview").textContent=t("nosave")}}
+const total=k=>k.type==="dur"?k.dur:Math.max(1,k.end-k.start);
+const left=k=>k.paused!=null?k.paused:Math.max(0,k.end-Date.now());
+const when=ms=>new Intl.DateTimeFormat({zh:"zh-TW",en:"en-GB",ar:"ar-u-nu-latn"}[lang],{year:"numeric",month:"short",day:"numeric",weekday:"short",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(ms);
+const dayText=n=>lang==="zh"?n+" 天":lang==="en"?n+(n===1?" day":" days"):DAYS[new Intl.PluralRules("ar").select(n)].replace("#",n);
+const p2=n=>String(n).padStart(2,"0");
+function clock(s){
+ const d=Math.floor(s/86400),h=Math.floor(s/3600)%24,m=Math.floor(s/60)%60;
+ const hms=(d||h?p2(h)+":":"")+p2(m)+":"+p2(s%60);
+ return (d?"<small>"+dayText(d)+"</small>":"")+'<bdi dir="ltr">'+hms+"</bdi>";
+}
+function rand(a){return()=>{a=a+0x6D2B79F5|0;let x=Math.imul(a^a>>>15,1|a);x^=x+Math.imul(x^x>>>7,61|x);return((x^x>>>14)>>>0)/4294967296}}
+function creatures(box,k,n){
+ while(box.children.length>n)box.lastChild.remove();
+ for(let i=box.children.length;i<n;i++){
+  const r=rand(k.seed+i*7919);
+  const c=document.createElement("div"),b=document.createElement("div");
+  c.className="c";b.className="b "+["","ant","plain"][Math.floor(r()*3)];
+  const v={"--s":22+r()*18+"px","--h":Math.floor(r()*360),"--r":r()<.5?"50%":"45% 45% 30% 30%","--d":3+r()*9+"s","--dl":-r()*12+"s","--x":(r()*90-45)+"px","--y":(r()*24-12)+"px","--path":["stroll","wander","dash"][Math.floor(r()*3)],"--hd":.9+r()*2.2+"s","--hl":-r()*3+"s","--bd":2.5+r()*5+"s","--bl":-r()*7+"s"};
+  for(const key in v)c.style.setProperty(key,v[key]);
+  c.style.left=4+r()*84+"%";c.style.top=28+r()*44+"%";
+  b.innerHTML="<i></i><i></i>";c.append(b);box.append(c);
+ }
+}
+function formEnd(){
+ if($("#type").value==="to")return new Date($("#date").value).getTime();
+ return Date.now()+Number($("#num").value)*Number($("#unit").value);
+}
+function preview(){
+ const to=$("#type").value==="to";$("#durBox").hidden=to;$("#date").hidden=!to;
+ const e=formEnd(),old=tasks.find(k=>k.id===editing);
+ const shown=old&&!to&&old.type==="dur"?old.start+Number($("#num").value)*Number($("#unit").value):e;
+ $("#preview").textContent=shown>0&&shown<8e15?t("ends")+" "+when(shown):"";
+}
+function newTask(o){
+ const now=Date.now();
+ return Object.assign({id:now.toString(36)+Math.random().toString(36).slice(2,6),seed:Math.floor(Math.random()*1e9),start:now,paused:null,arch:false,up:false,rang:false},o);
+}
+function submit(){
+ const type=$("#type").value,end=formEnd(),dur=Number($("#num").value)*Number($("#unit").value),old=tasks.find(k=>k.id===editing);
+ if(!(type==="to"?end>Date.now()||(old&&end===old.end):dur>0&&end<8e15)){$("#preview").textContent=t("bad");return}
+ const o={title:$("#title").value.trim(),type,kind:$("#kind").value};
+ if(!old)tasks.unshift(newTask({...o,dur,end}));
+ else{
+  if(type==="to"){if(end!==old.end||old.type!==type)Object.assign(o,{end,paused:null,rang:false,start:Math.min(old.start,Date.now())})}
+  else if(old.type!==type)Object.assign(o,{dur,end,start:Date.now(),paused:null,rang:false});
+  else if(dur!==old.dur){
+   o.dur=dur;o.rang=false;
+   if(old.paused!=null)o.paused=Math.max(0,dur-(old.dur-old.paused));else o.end=old.start+dur;
+  }
+  Object.assign(old,o);
+ }
+ editing=null;$("#title").value="";arch=false;save();render();
+}
+function edit(k){
+ editing=k.id;$("#title").value=k.title;$("#type").value=k.type;$("#kind").value=k.kind;
+ if(k.type==="dur"){
+  const u=[86400000,3600000,60000,1000].find(u=>k.dur%u===0)||1000;
+  $("#unit").value=u;$("#num").value=k.dur/u;
+ }else{const d=new Date(k.end);$("#date").value=new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,19)}
+ render();scrollTo(0,0);
+}
+function ics(k){
+ const f=ms=>new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g,""),name=(k.title||t("untitled")).replace(/([\\;,])/g,"\\$1");
+ download("timer.ics",["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//creature-timer//EN","BEGIN:VEVENT","UID:"+k.id+"@creature-timer","DTSTAMP:"+f(Date.now()),"DTSTART:"+f(k.end),"DTEND:"+f(k.end+60000),"SUMMARY:"+name,"BEGIN:VALARM","TRIGGER:-P1D","ACTION:DISPLAY","DESCRIPTION:"+name,"END:VALARM","END:VEVENT","END:VCALENDAR"].join("\r\n"),"text/calendar");
+}
+function download(name,text,type){
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function render(){
+ document.documentElement.lang=lang==="zh"?"zh-Hant":lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";
+ document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));
+ document.querySelectorAll("[data-l]").forEach(e=>e.className=e.dataset.l===lang?"on":"");
+ document.querySelectorAll("[data-m]").forEach(e=>e.textContent=e.dataset.m+" "+(lang==="ar"?"دقائق":t("min")));
+ $("#title").placeholder=t("ph");$("#add").textContent=t(editing?"save":"add");$("#cancel").hidden=!editing;
+ $("#tabLive").className=arch?"":"on";$("#tabArch").className=arch?"on":"";
+ const list=$("#list"),shown=tasks.filter(k=>k.arch===arch);list.textContent="";
+ if(!shown.length&&!arch){const p=document.createElement("p");p.className="sub";p.textContent=t("empty");list.append(p)}
+ for(const k of shown){
+  const a=document.createElement("article");a.dataset.id=k.id;
+  a.innerHTML='<h2 dir="auto"></h2><button class="time"></button><div class="sub"></div><div class="meadow" aria-hidden="true"></div><div class="row"></div>';
+  a.querySelector("h2").textContent=k.title||t("untitled");
+  a.querySelector(".time").onclick=()=>{k.up=!k.up;save();tick()};
+  const bar=a.querySelector(".row");
+  const btn=(label,fn)=>{const b=document.createElement("button");b.textContent=t(label);b.onclick=()=>fn(b);bar.append(b)};
+  const done=()=>{save();render()};
+  if(!k.arch){
+   if(k.type==="dur"){
+    if(left(k))btn(k.paused!=null?"resume":"pause",()=>{
+     if(k.paused!=null){k.end=Date.now()+k.paused;k.start=k.end-k.dur;k.paused=null}else k.paused=left(k);done()});
+    btn("reset",()=>{k.paused=k.dur;k.rang=false;done()});
+    btn("restart",()=>{k.start=Date.now();k.end=k.start+k.dur;k.paused=null;k.rang=false;done()});
+   }
+   btn("edit",()=>edit(k));
+   if(total(k)>86400000&&k.paused==null&&left(k))btn("cal",()=>ics(k));
+  }
+  btn(k.arch?"restore":"archive",()=>{k.arch=!k.arch;done()});
+  btn("del",b=>{if(b.dataset.sure){tasks=tasks.filter(x=>x!==k);if(editing===k.id)editing=null;done()}else{b.dataset.sure=1;b.textContent=t("sure");setTimeout(()=>{delete b.dataset.sure;b.textContent=t("del")},3000)}});
+  list.append(a);
+ }
+ tick();preview();
+}
+function beep(){
+ if(!audio)return;
+ for(let i=0;i<4;i++){const o=audio.createOscillator(),g=audio.createGain(),s=audio.currentTime+i*.4;o.frequency.value=880;g.gain.value=.2;o.connect(g).connect(audio.destination);o.start(s);o.stop(s+.2)}
+}
+function tick(){
+ for(const k of tasks){
+  const l=left(k),a=document.querySelector('[data-id="'+k.id+'"]');
+  if(!l&&!k.rang){
+   k.rang=true;save();
+   if(Date.now()-k.end<60000){beep();if(a)a.classList.add("ring")}
+   if(a){render();document.querySelector('[data-id="'+k.id+'"]')?.classList.add("ring");return}
+  }
+  if(!a)continue;
+  const elapsed=total(k)-l,f=Math.min(1,Math.max(0,elapsed/total(k)));
+  const html=clock(k.up?Math.floor(elapsed/1000):Math.ceil(l/1000));
+  const el=a.querySelector(".time");if(el.innerHTML!==html)el.innerHTML=html;
+  a.querySelector(".sub").textContent=t(k.up?"up":"down")+" ｜ "+(!l?t("done"):k.paused!=null?t("paused"):t("ends")+" "+when(k.end));
+  const n=k.kind==="grow"?Math.min(30,Math.floor(f*30)+1):30-Math.floor(f*30);
+  creatures(a.querySelector(".meadow"),k,n);
+ }
+}
+addEventListener("pointerdown",()=>{try{audio=audio||new AudioContext();audio.resume()}catch(e){}});
+document.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{lang=b.dataset.l;save();render()});
+document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{const dur=b.dataset.m*60000;tasks.unshift(newTask({title:$("#title").value.trim()||b.textContent,type:"dur",kind:$("#kind").value,dur,end:Date.now()+dur}));$("#title").value="";arch=false;save();render()});
+["type","num","unit","date"].forEach(id=>$("#"+id).addEventListener("input",preview));
+$("#add").onclick=submit;
+$("#cancel").onclick=()=>{editing=null;$("#title").value="";render()};
+$("#tabLive").onclick=()=>{arch=false;render()};
+$("#tabArch").onclick=()=>{arch=true;render()};
+$("#exp").onclick=()=>download("timer-backup.json",JSON.stringify(tasks),"application/json");
+$("#imp").onclick=()=>$("#file").click();
+$("#file").onchange=async e=>{
+ try{
+  const data=JSON.parse(await e.target.files[0].text());
+  const ok=k=>/^[a-z0-9]+$/.test(k.id)&&["dur","to"].includes(k.type)&&[k.start,k.end,k.seed].every(Number.isFinite)&&(k.type!=="dur"||k.dur>0)&&typeof k.title==="string";
+  if(!Array.isArray(data)||!data.every(ok))throw 0;
+  const ids=new Set(data.map(k=>k.id));tasks=data.concat(tasks.filter(k=>!ids.has(k.id)));save();render();
+ }catch(x){$("#preview").textContent=t("badFile")}
+ e.target.value="";
+};
+render();setInterval(()=>{tick();if(!editing)preview()},250);
+</script>
+</body>
+</html>
